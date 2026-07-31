@@ -1,0 +1,1083 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TranSolver PL — Transporte y Transbordo</title>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/twitter-bootstrap/5.3.3/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-icons/1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+<style>
+  :root{
+    --navy:#12233f;
+    --navy-2:#1c3660;
+    --navy-3:#28406f;
+    --bg:#eef1f6;
+    --panel:#ffffff;
+    --accent:#d98c2b;
+    --accent-2:#b96f16;
+    --ok:#2f8f6a;
+    --danger:#c0392b;
+    --ink:#1c2733;
+    --muted:#647084;
+    --mono: ui-monospace, "Cascadia Code", "SFMono-Regular", Menlo, Consolas, monospace;
+  }
+  body{ background:var(--bg); color:var(--ink); font-family:"Segoe UI",-apple-system,BlinkMacSystemFont,sans-serif; }
+  .navbar-brand{ font-weight:700; letter-spacing:.3px; }
+  .navbar-brand small{ display:block; font-size:.62rem; font-weight:400; color:#9fb0c9; letter-spacing:1.5px; text-transform:uppercase; }
+  .app-shell{ min-height:100vh; }
+  .sidebar{
+    background:linear-gradient(180deg,var(--navy) 0%, var(--navy-2) 100%);
+    min-height:calc(100vh - 56px);
+    padding:1.25rem .75rem;
+  }
+  .step-pill{
+    display:flex; align-items:center; gap:.65rem;
+    color:#c7d2e6; padding:.65rem .8rem; border-radius:.5rem; margin-bottom:.35rem;
+    cursor:pointer; border:1px solid transparent; font-size:.92rem; transition:.15s;
+  }
+  .step-pill .num{
+    width:1.6rem; height:1.6rem; border-radius:50%; background:rgba(255,255,255,.08);
+    display:flex; align-items:center; justify-content:center; font-size:.78rem; font-weight:700; flex-shrink:0;
+  }
+  .step-pill.active{ background:rgba(217,140,43,.16); border-color:rgba(217,140,43,.5); color:#fff; }
+  .step-pill.active .num{ background:var(--accent); color:#1c1200; }
+  .step-pill.done .num{ background:var(--ok); color:#fff; }
+  .step-pill:hover{ color:#fff; }
+  .sidebar hr{ border-color:rgba(255,255,255,.12); }
+  .content-area{ padding:1.75rem 2rem; }
+  .panel-card{ background:var(--panel); border:1px solid #dfe4ec; border-radius:.6rem; padding:1.5rem; margin-bottom:1.25rem; }
+  .panel-title{ font-weight:700; color:var(--navy); border-bottom:2px solid var(--accent); display:inline-block; padding-bottom:.25rem; margin-bottom:1rem; }
+  .tab-pane-view{ display:none; }
+  .tab-pane-view.active{ display:block; }
+  table.data-grid{ font-size:.9rem; }
+  table.data-grid input{ width:100%; min-width:70px; text-align:center; border:1px solid #cfd6e2; border-radius:.3rem; padding:.25rem; font-family:var(--mono); }
+  table.data-grid th{ background:var(--navy); color:#fff; font-weight:600; text-align:center; vertical-align:middle; }
+  table.data-grid td{ vertical-align:middle; }
+  .formula-box{ background:#0f1b2e; color:#e7edf7; font-family:var(--mono); border-radius:.5rem; padding:1rem 1.25rem; font-size:.92rem; line-height:1.9; }
+  .formula-box .kw{ color:#d98c2b; }
+  .badge-method{ background:var(--navy-3); }
+  .step-card{ border-left:4px solid var(--accent); background:#fbf8f3; border-radius:.35rem; padding:.7rem 1rem; margin-bottom:.5rem; font-size:.88rem; }
+  .iter-card{ border:1px solid #dfe4ec; border-radius:.5rem; margin-bottom:1rem; overflow:hidden; }
+  .iter-card .iter-head{ background:var(--navy); color:#fff; padding:.55rem 1rem; font-weight:600; font-size:.9rem; }
+  .iter-card .iter-body{ padding:1rem; }
+  table.alloc-table{ font-size:.85rem; }
+  table.alloc-table td, table.alloc-table th{ text-align:center; padding:.35rem .5rem; border:1px solid #dfe4ec; }
+  table.alloc-table th{ background:#f1f4f9; }
+  td.basic-cell{ background:#fdeed9; font-weight:700; color:var(--accent-2); }
+  td.loop-plus{ background:#d9f0e4; font-weight:700; }
+  td.loop-minus{ background:#f8d7d7; font-weight:700; }
+  .cost-sub{ font-size:.72rem; color:var(--muted); display:block; }
+  .final-cell{ background:#dff3e8; font-weight:700; color:var(--ok); }
+  .warn-box{ border-left:4px solid var(--danger); background:#fdecea; color:#7a2419; padding:.75rem 1rem; border-radius:.35rem; font-size:.9rem; margin-bottom:.75rem; }
+  .info-box{ border-left:4px solid #2f6f8f; background:#e9f3f8; color:#173c4d; padding:.75rem 1rem; border-radius:.35rem; font-size:.9rem; margin-bottom:.75rem; }
+  .ok-box{ border-left:4px solid var(--ok); background:#e8f6ef; color:#1d5a41; padding:.75rem 1rem; border-radius:.35rem; font-size:.9rem; margin-bottom:.75rem; }
+  .btn-accent{ background:var(--accent); border-color:var(--accent-2); color:#20140a; font-weight:600; }
+  .btn-accent:hover{ background:var(--accent-2); color:#fff; }
+  .btn-navy{ background:var(--navy); border-color:var(--navy); color:#fff; }
+  .btn-navy:hover{ background:var(--navy-2); color:#fff; }
+  #svgNetwork{ width:100%; height:auto; background:#fbfcfe; border:1px solid #dfe4ec; border-radius:.5rem; }
+  .net-node-label{ font-size:12px; font-weight:700; fill:#12233f; }
+  .net-flow-label{ font-size:11px; font-weight:700; fill:#8a5410; }
+  @media print{
+    .sidebar, .navbar, .no-print{ display:none !important; }
+    .content-area{ padding:0; }
+    .tab-pane-view{ display:none !important; }
+    #tab-resultados{ display:block !important; }
+  }
+</style>
+</head>
+<body>
+
+<nav class="navbar navbar-dark" style="background:var(--navy);">
+  <div class="container-fluid px-3">
+    <span class="navbar-brand mb-0">TranSolver PL
+      <small>Transporte &amp; Transbordo · Investigación de Operaciones</small>
+    </span>
+    <div class="no-print">
+      <button class="btn btn-sm btn-outline-light" id="btnCargarEjemplo"><i class="bi bi-magic"></i> Cargar caso de ejemplo</button>
+      <button class="btn btn-sm btn-outline-warning ms-2" id="btnReset"><i class="bi bi-arrow-repeat"></i> Nuevo problema</button>
+    </div>
+  </div>
+</nav>
+
+<div class="d-flex app-shell">
+  <div class="sidebar no-print" style="width:270px; flex-shrink:0;">
+    <div class="step-pill active" data-tab="tab-config"><span class="num">1</span> Configuración</div>
+    <div class="step-pill" data-tab="tab-datos"><span class="num">2</span> Datos del problema</div>
+    <div class="step-pill" data-tab="tab-modelo"><span class="num">3</span> Modelo matemático</div>
+    <div class="step-pill" data-tab="tab-solucion"><span class="num">4</span> Procedimiento de solución</div>
+    <div class="step-pill" data-tab="tab-resultados"><span class="num">5</span> Resultados y exportación</div>
+    <hr>
+    <div class="px-2 text-white-50" style="font-size:.78rem;">
+      <p class="mb-1"><i class="bi bi-info-circle"></i> El sistema implementa Esquina Noroeste, Costo Mínimo, Aproximación de Vogel y optimización MODI, desarrollados íntegramente en JavaScript (sin librerías de optimización externas).</p>
+    </div>
+  </div>
+
+  <div class="content-area flex-grow-1">
+
+    <!-- TAB 1: CONFIGURACIÓN -->
+    <div class="tab-pane-view active" id="tab-config">
+      <div class="panel-card">
+        <h5 class="panel-title">1. Configuración del problema</h5>
+        <div class="row g-3">
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Tipo de modelo</label>
+            <select class="form-select" id="selTipo">
+              <option value="transporte">Modelo de Transporte</option>
+              <option value="transbordo">Modelo de Transbordo</option>
+            </select>
+          </div>
+          <div class="col-md-2">
+            <label class="form-label fw-semibold">N.º orígenes</label>
+            <input type="number" min="1" max="8" value="3" class="form-control" id="numOrigenes">
+          </div>
+          <div class="col-md-2" id="colTransbordos" style="display:none;">
+            <label class="form-label fw-semibold">N.º nodos transbordo</label>
+            <input type="number" min="1" max="6" value="1" class="form-control" id="numTransbordos">
+          </div>
+          <div class="col-md-2">
+            <label class="form-label fw-semibold">N.º destinos</label>
+            <input type="number" min="1" max="8" value="3" class="form-control" id="numDestinos">
+          </div>
+          <div class="col-md-2">
+            <label class="form-label fw-semibold">Método inicial</label>
+            <select class="form-select" id="selMetodo">
+              <option value="vogel">Aproximación de Vogel (VAM)</option>
+              <option value="costo_minimo">Costo Mínimo</option>
+              <option value="noroeste">Esquina Noroeste</option>
+              <option value="comparar">Comparar los tres métodos</option>
+            </select>
+          </div>
+        </div>
+        <div class="mt-3 info-box">
+          <i class="bi bi-lightbulb"></i> Deja una celda de costo en blanco en el siguiente paso para indicar que <b>no existe una ruta</b> entre ese par de nodos; el sistema lo detectará como restricción de red.
+        </div>
+        <button class="btn btn-navy mt-2" id="btnIrDatos">Continuar a datos <i class="bi bi-arrow-right"></i></button>
+      </div>
+    </div>
+
+    <!-- TAB 2: DATOS -->
+    <div class="tab-pane-view" id="tab-datos">
+      <div class="panel-card">
+        <h5 class="panel-title">2. Registro de datos</h5>
+        <div id="dataTablesContainer"></div>
+        <div id="validationMessages" class="mt-3"></div>
+        <button class="btn btn-navy mt-2" id="btnValidar"><i class="bi bi-check2-circle"></i> Validar y continuar</button>
+      </div>
+    </div>
+
+    <!-- TAB 3: MODELO MATEMÁTICO -->
+    <div class="tab-pane-view" id="tab-modelo">
+      <div class="panel-card">
+        <h5 class="panel-title">3. Formulación matemática del modelo</h5>
+        <div id="modeloContainer"></div>
+        <button class="btn btn-accent mt-3" id="btnResolver"><i class="bi bi-play-fill"></i> Ejecutar algoritmo de solución</button>
+      </div>
+    </div>
+
+    <!-- TAB 4: PROCEDIMIENTO -->
+    <div class="tab-pane-view" id="tab-solucion">
+      <div class="panel-card">
+        <h5 class="panel-title">4. Procedimiento paso a paso</h5>
+        <div id="solucionContainer"><p class="text-muted">Ejecuta el algoritmo desde el paso 3 para ver el procedimiento.</p></div>
+      </div>
+    </div>
+
+    <!-- TAB 5: RESULTADOS -->
+    <div class="tab-pane-view" id="tab-resultados">
+      <div class="panel-card" id="tab-resultados-content">
+        <h5 class="panel-title">5. Resultados, interpretación y exportación</h5>
+        <div id="resultadosContainer"><p class="text-muted">Aún no hay resultados.</p></div>
+        <div class="mt-3 no-print">
+          <button class="btn btn-navy" id="btnExportarPDF"><i class="bi bi-file-earmark-pdf"></i> Exportar / Imprimir PDF</button>
+          <button class="btn btn-outline-secondary" id="btnExportarJSON"><i class="bi bi-filetype-json"></i> Descargar datos (JSON)</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/twitter-bootstrap/5.3.3/js/bootstrap.bundle.min.js"></script>
+<script>
+"use strict";
+const M = 999999; // costo "infinito" -> arco inexistente
+
+/* =========================================================
+   MOTOR DE ALGORITMOS (Transporte): implementación propia
+   ========================================================= */
+function cloneMatrix(m){ return m.map(r=>r.slice()); }
+
+function balanceProblem(supply, demand, cost){
+  const totalSupply = supply.reduce((a,b)=>a+b,0);
+  const totalDemand = demand.reduce((a,b)=>a+b,0);
+  const s = supply.slice(), d = demand.slice(), c = cloneMatrix(cost);
+  let dummy = null;
+  if (totalSupply > totalDemand){
+    d.push(totalSupply - totalDemand);
+    c.forEach(row=>row.push(0));
+    dummy = { type:'destino', index:d.length-1, cantidad: totalSupply-totalDemand };
+  } else if (totalDemand > totalSupply){
+    s.push(totalDemand - totalSupply);
+    c.push(new Array(d.length).fill(0));
+    dummy = { type:'origen', index:s.length-1, cantidad: totalDemand-totalSupply };
+  }
+  return { supply:s, demand:d, cost:c, dummy, balanced: totalSupply===totalDemand };
+}
+
+function northwestCorner(supply, demand){
+  const m=supply.length, n=demand.length;
+  const s=supply.slice(), d=demand.slice();
+  const alloc=Array.from({length:m},()=>new Array(n).fill(0));
+  const steps=[];
+  let i=0,j=0;
+  while(i<m && j<n){
+    const qty=Math.min(s[i],d[j]);
+    alloc[i][j]=qty;
+    steps.push({celda:[i,j],cantidad:qty,ofertaRestante:s[i]-qty,demandaRestante:d[j]-qty});
+    s[i]-=qty; d[j]-=qty;
+    if(s[i]===0 && i<m-1) i++;
+    else if(d[j]===0 && j<n-1) j++;
+    else if(s[i]===0 && d[j]===0){ i++; j++; }
+    else break;
+  }
+  return { alloc, steps, nombre:'Esquina Noroeste' };
+}
+
+function minimumCost(supply, demand, cost){
+  const m=supply.length, n=demand.length;
+  const s=supply.slice(), d=demand.slice();
+  const alloc=Array.from({length:m},()=>new Array(n).fill(0));
+  const usedRow=new Array(m).fill(false), usedCol=new Array(n).fill(false);
+  const steps=[];
+  while(s.reduce((a,b)=>a+b,0)>1e-9 && d.reduce((a,b)=>a+b,0)>1e-9){
+    let best=null;
+    for(let i=0;i<m;i++){ if(usedRow[i]) continue;
+      for(let j=0;j<n;j++){ if(usedCol[j]) continue;
+        if(best===null || cost[i][j]<best.c) best={i,j,c:cost[i][j]};
+      }
+    }
+    if(!best) break;
+    const {i,j}=best;
+    const qty=Math.min(s[i],d[j]);
+    alloc[i][j]+=qty;
+    steps.push({celda:[i,j],cantidad:qty,costo:cost[i][j],ofertaRestante:s[i]-qty,demandaRestante:d[j]-qty});
+    s[i]-=qty; d[j]-=qty;
+    if(s[i]<=1e-9) usedRow[i]=true;
+    if(d[j]<=1e-9) usedCol[j]=true;
+  }
+  return { alloc, steps, nombre:'Costo Mínimo' };
+}
+
+function vogel(supply, demand, cost){
+  const m=supply.length, n=demand.length;
+  const s=supply.slice(), d=demand.slice();
+  const alloc=Array.from({length:m},()=>new Array(n).fill(0));
+  const usedRow=new Array(m).fill(false), usedCol=new Array(n).fill(false);
+  const steps=[];
+  let activeRows=m, activeCols=n;
+  function penalty(values){
+    const sorted=values.slice().sort((a,b)=>a-b);
+    if(sorted.length===1) return sorted[0];
+    return sorted[1]-sorted[0];
+  }
+  while(activeRows>0 && activeCols>0){
+    const rowPen=[], colPen=[];
+    for(let i=0;i<m;i++){
+      if(usedRow[i]){ rowPen.push(-Infinity); continue; }
+      const vals=[]; for(let j=0;j<n;j++) if(!usedCol[j]) vals.push(cost[i][j]);
+      rowPen.push(vals.length?penalty(vals):-Infinity);
+    }
+    for(let j=0;j<n;j++){
+      if(usedCol[j]){ colPen.push(-Infinity); continue; }
+      const vals=[]; for(let i=0;i<m;i++) if(!usedRow[i]) vals.push(cost[i][j]);
+      colPen.push(vals.length?penalty(vals):-Infinity);
+    }
+    let maxPen=-Infinity, isRow=true, idx=-1;
+    for(let i=0;i<m;i++) if(rowPen[i]>maxPen){ maxPen=rowPen[i]; isRow=true; idx=i; }
+    for(let j=0;j<n;j++) if(colPen[j]>maxPen){ maxPen=colPen[j]; isRow=false; idx=j; }
+    let selI, selJ;
+    if(isRow){ selI=idx; let bestC=Infinity;
+      for(let j=0;j<n;j++) if(!usedCol[j] && cost[selI][j]<bestC){ bestC=cost[selI][j]; selJ=j; }
+    } else { selJ=idx; let bestC=Infinity;
+      for(let i=0;i<m;i++) if(!usedRow[i] && cost[i][selJ]<bestC){ bestC=cost[i][selJ]; selI=i; }
+    }
+    const qty=Math.min(s[selI],d[selJ]);
+    alloc[selI][selJ]+=qty;
+    steps.push({celda:[selI,selJ],cantidad:qty,penalizacion:maxPen,ofertaRestante:s[selI]-qty,demandaRestante:d[selJ]-qty});
+    s[selI]-=qty; d[selJ]-=qty;
+    if(s[selI]<=1e-9 && !usedRow[selI]){ usedRow[selI]=true; activeRows--; }
+    if(d[selJ]<=1e-9 && !usedCol[selJ]){ usedCol[selJ]=true; activeCols--; }
+  }
+  return { alloc, steps, nombre:'Aproximación de Vogel (VAM)' };
+}
+
+function getBasicCells(alloc){
+  const cells=[];
+  for(let i=0;i<alloc.length;i++) for(let j=0;j<alloc[0].length;j++) if(alloc[i][j]>1e-9) cells.push([i,j]);
+  return cells;
+}
+function key(r,c){ return r+','+c; }
+
+function findClosedLoop(basicCells, entering){
+  let cellSet = basicCells.concat([entering]);
+  let changed=true;
+  while(changed){
+    changed=false;
+    cellSet = cellSet.filter(cell=>{
+      const rowCount=cellSet.filter(c=>c[0]===cell[0]).length;
+      const colCount=cellSet.filter(c=>c[1]===cell[1]).length;
+      if(rowCount<2 || colCount<2){ changed=true; return false; }
+      return true;
+    });
+  }
+  const ordered=[entering];
+  const used=new Set([key(entering[0],entering[1])]);
+  let current=entering, moveByRow=true;
+  while(ordered.length<cellSet.length){
+    const candidates=cellSet.filter(c=>{
+      if(used.has(key(c[0],c[1]))) return false;
+      return moveByRow ? c[0]===current[0] : c[1]===current[1];
+    });
+    if(!candidates.length) break;
+    const next=candidates[0];
+    ordered.push(next); used.add(key(next[0],next[1])); current=next; moveByRow=!moveByRow;
+  }
+  return ordered;
+}
+
+function sumCost(alloc, cost){
+  let total=0;
+  for(let i=0;i<alloc.length;i++) for(let j=0;j<alloc[0].length;j++) if(alloc[i][j]>1e-9) total+=alloc[i][j]*cost[i][j];
+  return total;
+}
+
+function modiOptimize(allocInit, cost, maxIter=100){
+  const m=cost.length, n=cost[0].length;
+  let alloc=cloneMatrix(allocInit);
+  const iterLog=[];
+  let degenerateFixCount=0;
+  for(let iter=0; iter<maxIter; iter++){
+    let basic=getBasicCells(alloc);
+    while(basic.length < m+n-1){
+      const basicSet=new Set(basic.map(([i,j])=>key(i,j)));
+      const candidates=[];
+      for(let i=0;i<m;i++) for(let j=0;j<n;j++) if(!basicSet.has(key(i,j))) candidates.push([i,j,cost[i][j]]);
+      candidates.sort((a,b)=>a[2]-b[2]);
+      if(!candidates.length) break;
+      const [i,j] = candidates[0];
+      alloc[i][j]=1e-7; degenerateFixCount++;
+      basic=getBasicCells(alloc);
+      if(candidates.length===0) break;
+    }
+    const u=new Array(m).fill(null), v=new Array(n).fill(null);
+    u[0]=0;
+    let progress=true, guard=0;
+    while(progress && guard<(m+n)*3){
+      progress=false; guard++;
+      for(const [i,j] of basic){
+        if(u[i]!==null && v[j]===null){ v[j]=cost[i][j]-u[i]; progress=true; }
+        else if(u[i]===null && v[j]!==null){ u[i]=cost[i][j]-v[j]; progress=true; }
+      }
+    }
+    for(let i=0;i<m;i++) if(u[i]===null) u[i]=0;
+    for(let j=0;j<n;j++) if(v[j]===null) v[j]=0;
+    const basicSet=new Set(basic.map(([i,j])=>key(i,j)));
+    let reduced=[], mostNegative=null, hasZeroNonBasic=false;
+    for(let i=0;i<m;i++) for(let j=0;j<n;j++){
+      if(basicSet.has(key(i,j))) continue;
+      const dij=cost[i][j]-(u[i]+v[j]);
+      reduced.push({celda:[i,j], dij});
+      if(Math.abs(dij)<1e-6) hasZeroNonBasic=true;
+      if(mostNegative===null || dij<mostNegative.dij) mostNegative={celda:[i,j], dij};
+    }
+    iterLog.push({ alloc:cloneMatrix(alloc), u:u.slice(), v:v.slice(), reduced, costoActual: sumCost(alloc,cost) });
+    if(!mostNegative || mostNegative.dij >= -1e-6){
+      return { alloc, iterLog, optimo:true, multiplesOptimas:hasZeroNonBasic, costoTotal: sumCost(alloc,cost), degenerado: degenerateFixCount>0 };
+    }
+    const loop=findClosedLoop(basic, mostNegative.celda);
+    if(loop.length<4){
+      return { alloc, iterLog, optimo:false, error:'No se pudo construir un ciclo de ajuste válido.', costoTotal: sumCost(alloc,cost) };
+    }
+    const minusCells=loop.filter((_,idx)=>idx%2===1);
+    const theta=Math.min(...minusCells.map(([i,j])=>alloc[i][j]));
+    loop.forEach(([i,j],idx)=>{ alloc[i][j]+= (idx%2===0)?theta:-theta; });
+    iterLog[iterLog.length-1].ciclo=loop;
+    iterLog[iterLog.length-1].theta=theta;
+    iterLog[iterLog.length-1].celdaEntrante=mostNegative.celda;
+  }
+  return { alloc, iterLog, optimo:false, error:'Se alcanzó el máximo de iteraciones.', costoTotal: sumCost(alloc,cost) };
+}
+
+function solveTransportation(supply, demand, cost, metodoInicial, selectionCost){
+  const bal=balanceProblem(supply, demand, cost);
+  let selCost = bal.cost;
+  if(selectionCost){
+    selCost = cloneMatrix(selectionCost);
+    if(bal.dummy){
+      if(bal.dummy.type==='destino') selCost.forEach(row=>row.push(0));
+      else selCost.push(new Array(bal.demand.length).fill(0));
+    }
+  }
+  let initial;
+  if(metodoInicial==='noroeste') initial=northwestCorner(bal.supply, bal.demand);
+  else if(metodoInicial==='costo_minimo') initial=minimumCost(bal.supply, bal.demand, selCost);
+  else initial=vogel(bal.supply, bal.demand, selCost);
+  const costoInicial=sumCost(initial.alloc, bal.cost);
+  const modi=modiOptimize(initial.alloc, bal.cost);
+  // Detección de infactibilidad por rutas inexistentes (costo M usado con flujo > 0)
+  let usaRutaInexistente=false;
+  for(let i=0;i<modi.alloc.length;i++) for(let j=0;j<modi.alloc[0].length;j++)
+    if(modi.alloc[i][j]>1e-6 && bal.cost[i][j]>=M) usaRutaInexistente=true;
+  return { balanceo:bal, metodoInicial:initial, costoInicial, modi, costoFinal: modi.costoTotal, usaRutaInexistente };
+}
+
+function solveTransshipment(origenes, transbordos, destinos, costoOT, costoTD, metodoInicial){
+  const supplyOrig=origenes.map(o=>o.oferta);
+  const demandDest=destinos.map(d=>d.demanda);
+  const T=supplyOrig.reduce((a,b)=>a+b,0);
+  const m=origenes.length, k=transbordos.length, n=destinos.length;
+  const supply=supplyOrig.concat(new Array(k).fill(T));
+  const demand=new Array(k).fill(T).concat(demandDest);
+  const cost=[];
+  for(let i=0;i<m;i++){
+    const row=[];
+    for(let t=0;t<k;t++){ const c=costoOT[i][t]; row.push(c===null||c===undefined?M:c); }
+    for(let j=0;j<n;j++) row.push(M);
+    cost.push(row);
+  }
+  for(let t=0;t<k;t++){
+    const row=[];
+    for(let t2=0;t2<k;t2++) row.push(t===t2?0:M);
+    for(let j=0;j<n;j++){ const c=costoTD[t][j]; row.push(c===null||c===undefined?M:c); }
+    cost.push(row);
+  }
+
+  // Matriz de "selección" para los métodos de solución inicial: el auto-paso
+  // (costo real = 0) se reemplaza aquí por un valor mayor que cualquier costo
+  // real de la red, para que el método no lo sature de inmediato dejando solo
+  // rutas inexistentes (M) disponibles para el resto del problema. El costo
+  // real (0) se sigue usando para el costo inicial mostrado y para MODI.
+  let maxRealCost = 0;
+  for(let i=0;i<m;i++) for(let t=0;t<k;t++){ const c=costoOT[i][t]; if(c!==null && c!==undefined && c<M) maxRealCost=Math.max(maxRealCost,c); }
+  for(let t=0;t<k;t++) for(let j=0;j<n;j++){ const c=costoTD[t][j]; if(c!==null && c!==undefined && c<M) maxRealCost=Math.max(maxRealCost,c); }
+  const selfLoopPlaceholder = maxRealCost + 1;
+  const selectionCost = cloneMatrix(cost);
+  for(let t=0;t<k;t++) selectionCost[m+t][t] = selfLoopPlaceholder;
+
+  const resultado=solveTransportation(supply, demand, cost, metodoInicial, selectionCost);
+  const alloc=resultado.modi.alloc;
+  const flujoOT=[]; for(let i=0;i<m;i++) flujoOT.push(alloc[i].slice(0,k));
+  const flujoTD=[]; for(let t=0;t<k;t++) flujoTD.push(alloc[m+t].slice(k,k+n));
+  const bufferNoUsado=[]; for(let t=0;t<k;t++) bufferNoUsado.push(alloc[m+t][t]);
+  return { T, m, k, n, supply, demand, cost, resultado, flujoOT, flujoTD, bufferNoUsado, costoTotalReal: resultado.modi.costoTotal, usaRutaInexistente: resultado.usaRutaInexistente };
+}
+
+/* =========================================================
+   ESTADO DE LA APLICACIÓN Y CONTROL DE PESTAÑAS
+   ========================================================= */
+let state = {
+  tipo:'transporte', numOrigenes:3, numDestinos:3, numTransbordos:1,
+  nombresOrigenes:[], nombresDestinos:[], nombresTransbordos:[],
+  oferta:[], demanda:[], costos:[], costoOT:[], costoTD:[],
+  metodo:'vogel', resultado:null
+};
+
+function goToTab(tabId){
+  document.querySelectorAll('.tab-pane-view').forEach(el=>el.classList.remove('active'));
+  document.getElementById(tabId).classList.add('active');
+  document.querySelectorAll('.step-pill').forEach(el=>{
+    el.classList.toggle('active', el.dataset.tab===tabId);
+  });
+}
+document.querySelectorAll('.step-pill').forEach(el=>{
+  el.addEventListener('click', ()=>goToTab(el.dataset.tab));
+});
+function markDone(tabId){
+  const el=document.querySelector('.step-pill[data-tab="'+tabId+'"]');
+  if(el) el.classList.add('done');
+}
+
+document.getElementById('selTipo').addEventListener('change', function(){
+  document.getElementById('colTransbordos').style.display = this.value==='transbordo' ? 'block':'none';
+});
+
+document.getElementById('btnIrDatos').addEventListener('click', ()=>{
+  state.tipo = document.getElementById('selTipo').value;
+  state.numOrigenes = parseInt(document.getElementById('numOrigenes').value)||1;
+  state.numDestinos = parseInt(document.getElementById('numDestinos').value)||1;
+  state.numTransbordos = parseInt(document.getElementById('numTransbordos').value)||1;
+  state.metodo = document.getElementById('selMetodo').value;
+  buildDataInputs();
+  markDone('tab-config');
+  goToTab('tab-datos');
+});
+
+/* ---------- Construcción dinámica de tablas de datos ---------- */
+function buildDataInputs(){
+  const cont=document.getElementById('dataTablesContainer');
+  cont.innerHTML='';
+  if(state.tipo==='transporte'){
+    cont.appendChild(buildTransportTable());
+  } else {
+    cont.appendChild(buildTransshipmentTables());
+  }
+}
+
+function inputName(prefix, i, defaultVal){
+  return '<input type="text" class="form-control form-control-sm" id="'+prefix+i+'" value="'+defaultVal+'" style="min-width:90px;">';
+}
+
+function buildTransportTable(){
+  const wrap=document.createElement('div');
+  const m=state.numOrigenes, n=state.numDestinos;
+  let html='<p class="text-muted">Ingresa el costo unitario de cada ruta, la oferta de cada origen y la demanda de cada destino. Deja en blanco si la ruta no existe.</p>';
+  html+='<div class="table-responsive"><table class="table table-bordered data-grid align-middle"><thead><tr><th>Origen \\ Destino</th>';
+  for(let j=0;j<n;j++) html+='<th>'+inputName('destNombre_',j,'D'+(j+1))+'</th>';
+  html+='<th>Oferta</th></tr></thead><tbody>';
+  for(let i=0;i<m;i++){
+    html+='<tr><th>'+inputName('origNombre_',i,'O'+(i+1))+'</th>';
+    for(let j=0;j<n;j++){
+      html+='<td><input type="number" step="any" class="form-control form-control-sm" id="costo_'+i+'_'+j+'" placeholder="—"></td>';
+    }
+    html+='<td><input type="number" step="any" class="form-control form-control-sm" id="oferta_'+i+'"></td></tr>';
+  }
+  html+='<tr><th>Demanda</th>';
+  for(let j=0;j<n;j++) html+='<td><input type="number" step="any" class="form-control form-control-sm" id="demanda_'+j+'"></td>';
+  html+='<td class="text-muted small">balance</td></tr>';
+  html+='</tbody></table></div>';
+  wrap.innerHTML=html;
+  return wrap;
+}
+
+function buildTransshipmentTables(){
+  const wrap=document.createElement('div');
+  const m=state.numOrigenes, k=state.numTransbordos, n=state.numDestinos;
+  let html='<p class="text-muted">Modelo de dos etapas: Orígenes → Nodos de transbordo → Destinos. Deja en blanco si el arco no existe.</p>';
+  html+='<h6 class="fw-bold mt-3">Etapa 1: Orígenes → Nodos de transbordo</h6>';
+  html+='<div class="table-responsive"><table class="table table-bordered data-grid"><thead><tr><th>Origen \\ Transbordo</th>';
+  for(let t=0;t<k;t++) html+='<th>'+inputName('transNombre_',t,'T'+(t+1))+'</th>';
+  html+='<th>Oferta</th></tr></thead><tbody>';
+  for(let i=0;i<m;i++){
+    html+='<tr><th>'+inputName('origNombre_',i,'O'+(i+1))+'</th>';
+    for(let t=0;t<k;t++) html+='<td><input type="number" step="any" class="form-control form-control-sm" id="costoOT_'+i+'_'+t+'" placeholder="—"></td>';
+    html+='<td><input type="number" step="any" class="form-control form-control-sm" id="oferta_'+i+'"></td></tr>';
+  }
+  html+='</tbody></table></div>';
+  html+='<h6 class="fw-bold mt-3">Etapa 2: Nodos de transbordo → Destinos</h6>';
+  html+='<div class="table-responsive"><table class="table table-bordered data-grid"><thead><tr><th>Transbordo \\ Destino</th>';
+  for(let j=0;j<n;j++) html+='<th>'+inputName('destNombre_',j,'D'+(j+1))+'</th></tr></thead><tbody>';
+  for(let t=0;t<k;t++){
+    html+='<tr><th id="lblTrans_'+t+'">T'+(t+1)+'</th>';
+    for(let j=0;j<n;j++) html+='<td><input type="number" step="any" class="form-control form-control-sm" id="costoTD_'+t+'_'+j+'" placeholder="—"></td>';
+    html+='</tr>';
+  }
+  html+='<tr><th>Demanda</th>';
+  for(let j=0;j<n;j++) html+='<td><input type="number" step="any" class="form-control form-control-sm" id="demanda_'+j+'"></td>';
+  html+='</tr></tbody></table></div>';
+  wrap.innerHTML=html;
+  return wrap;
+}
+
+function readVal(id){
+  const el=document.getElementById(id);
+  if(!el) return null;
+  if(el.type==='number'){ return el.value===''? null : parseFloat(el.value); }
+  return el.value.trim();
+}
+
+/* ---------- Validación y recolección de datos ---------- */
+document.getElementById('btnValidar').addEventListener('click', ()=>{
+  const errores=[];
+  const m=state.numOrigenes, n=state.numDestinos, k=state.numTransbordos;
+  state.nombresOrigenes=[]; state.nombresDestinos=[]; state.nombresTransbordos=[];
+  for(let i=0;i<m;i++) state.nombresOrigenes.push(readVal('origNombre_'+i)||('O'+(i+1)));
+  for(let j=0;j<n;j++) state.nombresDestinos.push(readVal('destNombre_'+j)||('D'+(j+1)));
+
+  state.oferta=[]; state.demanda=[];
+  for(let i=0;i<m;i++){
+    const v=readVal('oferta_'+i);
+    if(v===null || isNaN(v) || v<0) errores.push('La oferta de "'+state.nombresOrigenes[i]+'" debe ser un número mayor o igual a cero.');
+    state.oferta.push(v||0);
+  }
+  for(let j=0;j<n;j++){
+    const v=readVal('demanda_'+j);
+    if(v===null || isNaN(v) || v<0) errores.push('La demanda de "'+state.nombresDestinos[j]+'" debe ser un número mayor o igual a cero.');
+    state.demanda.push(v||0);
+  }
+
+  if(state.tipo==='transporte'){
+    state.costos=[];
+    for(let i=0;i<m;i++){
+      const row=[];
+      for(let j=0;j<n;j++){
+        const v=readVal('costo_'+i+'_'+j);
+        if(v!==null && (isNaN(v) || v<0)) errores.push('El costo de "'+state.nombresOrigenes[i]+' → '+state.nombresDestinos[j]+'" no es válido.');
+        row.push(v===null? null : v);
+      }
+      state.costos.push(row);
+    }
+    const todoVacio = state.costos.every(row=>row.every(c=>c===null));
+    if(todoVacio) errores.push('Debes ingresar al menos un costo de ruta.');
+  } else {
+    for(let t=0;t<k;t++) state.nombresTransbordos.push(readVal('transNombre_'+t)||('T'+(t+1)));
+    state.costoOT=[]; state.costoTD=[];
+    for(let i=0;i<m;i++){
+      const row=[];
+      for(let t=0;t<k;t++){
+        const v=readVal('costoOT_'+i+'_'+t);
+        if(v!==null && (isNaN(v)||v<0)) errores.push('Costo inválido en '+state.nombresOrigenes[i]+' → '+state.nombresTransbordos[t]+'.');
+        row.push(v===null?null:v);
+      }
+      state.costoOT.push(row);
+    }
+    for(let t=0;t<k;t++){
+      const row=[];
+      for(let j=0;j<n;j++){
+        const v=readVal('costoTD_'+t+'_'+j);
+        if(v!==null && (isNaN(v)||v<0)) errores.push('Costo inválido en '+state.nombresTransbordos[t]+' → '+state.nombresDestinos[j]+'.');
+        row.push(v===null?null:v);
+      }
+      state.costoTD.push(row);
+    }
+  }
+
+  const totalOferta=state.oferta.reduce((a,b)=>a+b,0);
+  const totalDemanda=state.demanda.reduce((a,b)=>a+b,0);
+  const msgBox=document.getElementById('validationMessages');
+  if(errores.length){
+    msgBox.innerHTML='<div class="warn-box"><i class="bi bi-exclamation-triangle"></i> Se encontraron datos inconsistentes:<ul class="mb-0">'+errores.map(e=>'<li>'+e+'</li>').join('')+'</ul></div>';
+    return;
+  }
+  let balanceMsg='';
+  if(totalOferta===totalDemanda){
+    balanceMsg='<div class="ok-box"><i class="bi bi-check-circle"></i> Problema balanceado: oferta total = demanda total = '+totalOferta+'.</div>';
+  } else {
+    const faltante = totalOferta>totalDemanda ? 'destino ficticio' : 'origen ficticio';
+    balanceMsg='<div class="info-box"><i class="bi bi-diagram-3"></i> Problema no balanceado (oferta='+totalOferta+', demanda='+totalDemanda+'). El sistema agregará automáticamente un <b>'+faltante+'</b> con costo 0 para equilibrarlo.</div>';
+  }
+  msgBox.innerHTML=balanceMsg;
+  buildMathModel();
+  markDone('tab-datos');
+  goToTab('tab-modelo');
+});
+
+/* ---------- Modelo matemático ---------- */
+function buildMathModel(){
+  const cont=document.getElementById('modeloContainer');
+  let html='';
+  if(state.tipo==='transporte'){
+    const m=state.numOrigenes, n=state.numDestinos;
+    let terms=[], restO=[], restD=[];
+    for(let i=0;i<m;i++){
+      const rowTerms=[];
+      for(let j=0;j<n;j++){
+        const c=state.costos[i][j];
+        if(c!==null) terms.push(c+'·x'+(i+1)+(j+1));
+        rowTerms.push('x'+(i+1)+(j+1));
+      }
+      restO.push('&nbsp;&nbsp;'+rowTerms.join(' + ')+' = '+state.oferta[i]+'&nbsp;&nbsp;('+state.nombresOrigenes[i]+')');
+    }
+    for(let j=0;j<n;j++){
+      const colTerms=[];
+      for(let i=0;i<m;i++) colTerms.push('x'+(i+1)+(j+1));
+      restD.push('&nbsp;&nbsp;'+colTerms.join(' + ')+' = '+state.demanda[j]+'&nbsp;&nbsp;('+state.nombresDestinos[j]+')');
+    }
+    html='<div class="formula-box">'+
+      '<span class="kw">Variables:</span> x<sub>ij</sub> = cantidad transportada desde el origen i hacia el destino j<br><br>'+
+      '<span class="kw">Minimizar</span> Z = '+terms.join(' + ')+'<br><br>'+
+      '<span class="kw">Sujeto a (oferta):</span><br>'+restO.join('<br>')+'<br><br>'+
+      '<span class="kw">Sujeto a (demanda):</span><br>'+restD.join('<br>')+'<br><br>'+
+      '<span class="kw">No negatividad:</span>&nbsp;&nbsp;x<sub>ij</sub> ≥ 0 para todo i, j'+
+      '</div>';
+  } else {
+    const m=state.numOrigenes, k=state.numTransbordos, n=state.numDestinos;
+    let terms=[];
+    for(let i=0;i<m;i++) for(let t=0;t<k;t++) if(state.costoOT[i][t]!==null) terms.push(state.costoOT[i][t]+'·x'+state.nombresOrigenes[i]+state.nombresTransbordos[t]);
+    for(let t=0;t<k;t++) for(let j=0;j<n;j++) if(state.costoTD[t][j]!==null) terms.push(state.costoTD[t][j]+'·x'+state.nombresTransbordos[t]+state.nombresDestinos[j]);
+    html='<div class="formula-box">'+
+      '<span class="kw">Variables:</span> x<sub>ij</sub> = flujo transportado por el arco que conecta el nodo i con el nodo j<br><br>'+
+      '<span class="kw">Minimizar</span> Z = '+terms.join(' + ')+'<br><br>'+
+      '<span class="kw">Sujeto a (oferta en orígenes):</span> Σⱼ x<sub>ij</sub> ≤ a<sub>i</sub> para cada origen i<br>'+
+      '<span class="kw">Sujeto a (demanda en destinos):</span> Σᵢ x<sub>ij</sub> ≥ b<sub>j</sub> para cada destino j<br>'+
+      '<span class="kw">Balance en nodos de transbordo k:</span> Σᵢ x<sub>ik</sub> = Σⱼ x<sub>kj</sub><br><br>'+
+      '<span class="kw">No negatividad:</span>&nbsp;&nbsp;x<sub>ij</sub> ≥ 0 para todo i, j'+
+      '</div>'+
+      '<div class="info-box mt-3"><i class="bi bi-diagram-3"></i> El sistema resuelve este modelo transformándolo internamente en una tabla de transporte equivalente ampliada (orígenes + nodos de transbordo como filas; nodos de transbordo + destinos como columnas, con capacidad de paso T = oferta total en cada nodo de transbordo), tal como se describe en el marco teórico del capítulo 2.</div>';
+  }
+  cont.innerHTML=html;
+}
+
+/* ---------- Ejecución del algoritmo ---------- */
+document.getElementById('btnResolver').addEventListener('click', ()=>{
+  let resultado;
+  if(state.tipo==='transporte'){
+    const costosNum = state.costos.map(row=>row.map(c=> c===null? M : c));
+    if(state.metodo==='comparar'){
+      resultado = {
+        comparar:true,
+        noroeste: solveTransportation(state.oferta, state.demanda, costosNum, 'noroeste'),
+        costo_minimo: solveTransportation(state.oferta, state.demanda, costosNum, 'costo_minimo'),
+        vogel: solveTransportation(state.oferta, state.demanda, costosNum, 'vogel')
+      };
+    } else {
+      resultado = { comparar:false, principal: solveTransportation(state.oferta, state.demanda, costosNum, state.metodo) };
+    }
+  } else {
+    const origenes = state.nombresOrigenes.map((nom,i)=>({nombre:nom, oferta:state.oferta[i]}));
+    const destinos = state.nombresDestinos.map((nom,j)=>({nombre:nom, demanda:state.demanda[j]}));
+    const transbordos = state.nombresTransbordos.map(nom=>({nombre:nom}));
+    if(state.metodo==='comparar'){
+      resultado = {
+        comparar:true, transbordo:true,
+        noroeste: solveTransshipment(origenes, transbordos, destinos, state.costoOT, state.costoTD, 'noroeste'),
+        costo_minimo: solveTransshipment(origenes, transbordos, destinos, state.costoOT, state.costoTD, 'costo_minimo'),
+        vogel: solveTransshipment(origenes, transbordos, destinos, state.costoOT, state.costoTD, 'vogel')
+      };
+    } else {
+      resultado = { comparar:false, transbordo:true, principal: solveTransshipment(origenes, transbordos, destinos, state.costoOT, state.costoTD, state.metodo) };
+    }
+  }
+  state.resultado = resultado;
+  renderSolucion(resultado);
+  renderResultados(resultado);
+  markDone('tab-modelo');
+  goToTab('tab-solucion');
+});
+
+/* ---------- Render: procedimiento paso a paso ---------- */
+function nombreFilaTransp(i){ return state.tipo==='transporte' ? (state.nombresOrigenes[i] || ('O'+(i+1))) : null; }
+
+function rowColNames(tr){
+  // tr: resultado de solveTransportation (para modelo de transporte simple)
+  const rowNames = state.nombresOrigenes.slice();
+  if(tr.balanceo.dummy && tr.balanceo.dummy.type==='origen') rowNames.push('Ficticio');
+  const colNames = state.nombresDestinos.slice();
+  if(tr.balanceo.dummy && tr.balanceo.dummy.type==='destino') colNames.push('Ficticio');
+  return {rowNames, colNames};
+}
+
+function allocTableHTML(alloc, cost, rowNames, colNames, highlightBasic){
+  let html='<table class="table alloc-table"><thead><tr><th></th>';
+  for(const c of colNames) html+='<th>'+c+'</th>';
+  html+='</tr></thead><tbody>';
+  for(let i=0;i<alloc.length;i++){
+    html+='<tr><th>'+ (rowNames[i]||('F'+i)) +'</th>';
+    for(let j=0;j<alloc[0].length;j++){
+      const val=alloc[i][j];
+      const cls = (highlightBasic && val>1e-6) ? 'basic-cell' : '';
+      const costoTxt = (cost[i][j]>=M) ? '×' : cost[i][j];
+      html+='<td class="'+cls+'">'+ (val>1e-6? val.toFixed(2).replace(/\.00$/,'') : '') +'<span class="cost-sub">c='+costoTxt+'</span></td>';
+    }
+    html+='</tr>';
+  }
+  html+='</tbody></table>';
+  return html;
+}
+
+function renderMetodoInicial(container, tr, rowNames, colNames){
+  const div=document.createElement('div');
+  div.innerHTML='<h6 class="fw-bold mt-2"><span class="badge badge-method">Paso A</span> Solución inicial — '+tr.metodoInicial.nombre+'</h6>';
+  const stepsList=document.createElement('div');
+  tr.metodoInicial.steps.forEach((s,idx)=>{
+    const rn = rowNames[s.celda[0]]||('F'+s.celda[0]);
+    const cn = colNames[s.celda[1]]||('C'+s.celda[1]);
+    stepsList.innerHTML += '<div class="step-card">Iteración '+(idx+1)+': asignar <b>'+s.cantidad+'</b> unidades a la ruta <b>'+rn+' → '+cn+'</b>'+
+      (s.costo!==undefined? ' (costo unitario '+s.costo+')':'')+
+      (s.penalizacion!==undefined? ' — penalización = '+s.penalizacion.toFixed(2):'')+
+      '. Oferta restante: '+s.ofertaRestante.toFixed(2)+', demanda restante: '+s.demandaRestante.toFixed(2)+'.</div>';
+  });
+  div.appendChild(stepsList);
+  const tableDiv=document.createElement('div');
+  tableDiv.className='table-responsive mt-2';
+  tableDiv.innerHTML = allocTableHTML(tr.metodoInicial.alloc, tr.balanceo.cost, rowNames, colNames, true);
+  div.appendChild(tableDiv);
+  div.innerHTML += '<p class="mb-3"><b>Costo de la solución inicial: '+tr.costoInicial.toFixed(2)+'</b></p>';
+  container.appendChild(div);
+}
+
+function renderModi(container, tr, rowNames, colNames){
+  const div=document.createElement('div');
+  div.innerHTML='<h6 class="fw-bold mt-3"><span class="badge badge-method">Paso B</span> Optimización — Método MODI</h6>';
+  container.appendChild(div);
+  tr.modi.iterLog.forEach((it, idx)=>{
+    const card=document.createElement('div');
+    card.className='iter-card';
+    let head = 'Iteración MODI '+(idx+1)+' — costo actual: '+it.costoActual.toFixed(2);
+    let body = '<div class="table-responsive">'+allocTableHTMLWithLoop(it.alloc, tr.balanceo.cost, rowNames, colNames, it.ciclo)+'</div>';
+    body += '<p class="mb-1 mt-2"><b>Valores u<sub>i</sub>:</b> '+it.u.map((val,i)=>(rowNames[i]||('F'+i))+'='+val.toFixed(2)).join(', ')+'</p>';
+    body += '<p class="mb-1"><b>Valores v<sub>j</sub>:</b> '+it.v.map((val,j)=>(colNames[j]||('C'+j))+'='+val.toFixed(2)).join(', ')+'</p>';
+    const negativos = it.reduced.filter(r=>r.dij<-1e-6);
+    if(negativos.length){
+      body += '<p class="mb-1"><b>Costos reducidos negativos (rutas no básicas que podrían mejorar la solución):</b></p><ul>';
+      negativos.forEach(r=>{ body += '<li>'+(rowNames[r.celda[0]]||'F')+' → '+(colNames[r.celda[1]]||'C')+': d = '+r.dij.toFixed(2)+'</li>'; });
+      body += '</ul>';
+    }
+    if(it.celdaEntrante){
+      const rn=rowNames[it.celdaEntrante[0]]||'F', cn=colNames[it.celdaEntrante[1]]||'C';
+      body += '<div class="info-box">Se introduce la ruta <b>'+rn+' → '+cn+'</b> (costo reducido más negativo). Se construye el ciclo cerrado de ajuste y se desplazan <b>θ = '+it.theta.toFixed(2)+'</b> unidades (celdas verdes = +θ, celdas rojas = −θ).</div>';
+    } else {
+      body += '<div class="ok-box"><i class="bi bi-check-circle"></i> Todos los costos reducidos son ≥ 0: esta solución es óptima.</div>';
+    }
+    card.innerHTML = '<div class="iter-head">'+head+'</div><div class="iter-body">'+body+'</div>';
+    container.appendChild(card);
+  });
+}
+
+function allocTableHTMLWithLoop(alloc, cost, rowNames, colNames, loop){
+  let plus=new Set(), minus=new Set();
+  if(loop){
+    loop.forEach(([i,j],idx)=>{ (idx%2===0? plus:minus).add(i+','+j); });
+  }
+  let html='<table class="table alloc-table"><thead><tr><th></th>';
+  for(const c of colNames) html+='<th>'+c+'</th>';
+  html+='</tr></thead><tbody>';
+  for(let i=0;i<alloc.length;i++){
+    html+='<tr><th>'+(rowNames[i]||('F'+i))+'</th>';
+    for(let j=0;j<alloc[0].length;j++){
+      const val=alloc[i][j];
+      let cls = val>1e-6? 'basic-cell':'';
+      if(plus.has(i+','+j)) cls='loop-plus';
+      if(minus.has(i+','+j)) cls='loop-minus';
+      const costoTxt = (cost[i][j]>=M) ? '×' : cost[i][j];
+      html+='<td class="'+cls+'">'+ (val>1e-6? val.toFixed(2).replace(/\.00$/,'') : '') +'<span class="cost-sub">c='+costoTxt+'</span></td>';
+    }
+    html+='</tr>';
+  }
+  html+='</tbody></table>';
+  return html;
+}
+
+function renderSolucion(resultado){
+  const cont=document.getElementById('solucionContainer');
+  cont.innerHTML='';
+  function renderUno(tr, titulo){
+    const wrap=document.createElement('div');
+    wrap.innerHTML='<h5 class="mt-2 mb-3" style="color:var(--navy);">'+titulo+'</h5>';
+    cont.appendChild(wrap);
+    let rowNames, colNames, trBase;
+    if(resultado.transbordo){
+      trBase = tr.resultado;
+      rowNames = state.nombresOrigenes.concat(state.nombresTransbordos);
+      colNames = state.nombresTransbordos.concat(state.nombresDestinos);
+      if(trBase.balanceo.dummy) {
+        if(trBase.balanceo.dummy.type==='origen') rowNames.push('Ficticio');
+        else colNames.push('Ficticio');
+      }
+    } else {
+      trBase = tr;
+      const rc = rowColNames(tr);
+      rowNames = rc.rowNames; colNames = rc.colNames;
+    }
+    renderMetodoInicial(cont, trBase, rowNames, colNames);
+    renderModi(cont, trBase, rowNames, colNames);
+  }
+  if(!resultado.comparar){
+    const trPrincipal = resultado.transbordo ? resultado.principal.resultado : resultado.principal;
+    renderUno(resultado.principal, 'Método aplicado: '+ (trPrincipal.metodoInicial.nombre));
+  } else {
+    renderUno(resultado.noroeste, 'Comparación — Esquina Noroeste');
+    renderUno(resultado.costo_minimo, 'Comparación — Costo Mínimo');
+    renderUno(resultado.vogel, 'Comparación — Aproximación de Vogel');
+  }
+}
+
+/* ---------- Render: resultados finales ---------- */
+function drawNetwork(svgId, rowNames, colNames, alloc, midNames){
+  const svg=document.getElementById(svgId);
+  const width=760, marginTop=30, marginBottom=30;
+  const hasMiddle = midNames && midNames.length;
+  const leftX=70, midX=380, rightX=690;
+  const leftNames = hasMiddle? rowNames.slice(0, rowNames.length - midNames.length) : rowNames;
+  const rightNames = colNames;
+  const nodes=[];
+  const rowsCount = Math.max(leftNames.length, hasMiddle? midNames.length : 0, rightNames.length);
+  const height = Math.max(240, rowsCount*70 + marginTop + marginBottom);
+  svg.setAttribute('viewBox','0 0 '+width+' '+height);
+
+  function yPos(idx, total){ return marginTop + (height-marginTop-marginBottom) * (total>1? idx/(total-1) : 0.5); }
+
+  let svgContent='';
+  const leftPos={}, midPos={}, rightPos={};
+  leftNames.forEach((nm,i)=>{ leftPos[nm]= yPos(i, leftNames.length); });
+  if(hasMiddle) midNames.forEach((nm,i)=>{ midPos[nm]= yPos(i, midNames.length); });
+  rightNames.forEach((nm,i)=>{ rightPos[nm]= yPos(i, rightNames.length); });
+
+  // arcos
+  function drawArcsSimple(){
+    for(let i=0;i<leftNames.length;i++){
+      for(let j=0;j<rightNames.length;j++){
+        const val = alloc[i] ? alloc[i][j] : 0;
+        if(val>1e-6){
+          const y1=leftPos[leftNames[i]], y2=rightPos[rightNames[j]];
+          svgContent += '<line x1="'+(leftX+55)+'" y1="'+y1+'" x2="'+(rightX-55)+'" y2="'+y2+'" stroke="var(--accent)" stroke-width="2.2" opacity="0.8"/>';
+          svgContent += '<text class="net-flow-label" x="'+((leftX+rightX)/2)+'" y="'+((y1+y2)/2 - 4)+'" text-anchor="middle">'+val.toFixed(0)+'</text>';
+        }
+      }
+    }
+  }
+
+  svgContent = svgContent.replace(/var\(--accent\)/g,'#d98c2b');
+  if(!hasMiddle){
+    for(let i=0;i<leftNames.length;i++){
+      for(let j=0;j<rightNames.length;j++){
+        const val = alloc[i] ? alloc[i][j] : 0;
+        if(val>1e-6){
+          const y1=leftPos[leftNames[i]], y2=rightPos[rightNames[j]];
+          svgContent += '<line x1="'+(leftX+55)+'" y1="'+y1+'" x2="'+(rightX-55)+'" y2="'+y2+'" stroke="#d98c2b" stroke-width="2.2" opacity="0.85"/>';
+          svgContent += '<text class="net-flow-label" x="'+((leftX+rightX)/2)+'" y="'+((y1+y2)/2 - 4)+'" text-anchor="middle">'+val.toFixed(0)+'</text>';
+        }
+      }
+    }
+  } else {
+    // origen -> transbordo
+    const flujoOT = alloc.flujoOT;
+    const flujoTD = alloc.flujoTD;
+    for(let i=0;i<leftNames.length;i++) for(let t=0;t<midNames.length;t++){
+      const val=flujoOT[i][t];
+      if(val>1e-6){
+        const y1=leftPos[leftNames[i]], y2=midPos[midNames[t]];
+        svgContent += '<line x1="'+(leftX+55)+'" y1="'+y1+'" x2="'+(midX-45)+'" y2="'+y2+'" stroke="#1c3660" stroke-width="2.2" opacity="0.85"/>';
+        svgContent += '<text class="net-flow-label" x="'+((leftX+midX)/2)+'" y="'+((y1+y2)/2-4)+'" text-anchor="middle">'+val.toFixed(0)+'</text>';
+      }
+    }
+    for(let t=0;t<midNames.length;t++) for(let j=0;j<rightNames.length;j++){
+      const val=flujoTD[t][j];
+      if(val>1e-6){
+        const y1=midPos[midNames[t]], y2=rightPos[rightNames[j]];
+        svgContent += '<line x1="'+(midX+45)+'" y1="'+y1+'" x2="'+(rightX-55)+'" y2="'+y2+'" stroke="#d98c2b" stroke-width="2.2" opacity="0.85"/>';
+        svgContent += '<text class="net-flow-label" x="'+((midX+rightX)/2)+'" y="'+((y1+y2)/2-4)+'" text-anchor="middle">'+val.toFixed(0)+'</text>';
+      }
+    }
+  }
+
+  function drawNodeBox(x, y, label, fill){
+    return '<rect x="'+(x-50)+'" y="'+(y-16)+'" width="100" height="32" rx="6" fill="'+fill+'" stroke="#0f1b2e" stroke-width="1"/>'+
+           '<text class="net-node-label" x="'+x+'" y="'+(y+4)+'" text-anchor="middle" fill="#fff">'+label+'</text>';
+  }
+  leftNames.forEach(nm=>{ svgContent += drawNodeBox(leftX, leftPos[nm], nm, '#12233f'); });
+  if(hasMiddle) midNames.forEach(nm=>{ svgContent += drawNodeBox(midX, midPos[nm], nm, '#28406f'); });
+  rightNames.forEach(nm=>{ svgContent += drawNodeBox(rightX, rightPos[nm], nm, '#2f6f4f'); });
+
+  svg.innerHTML = svgContent;
+}
+
+function interpretacionTexto(tr, rowNames, colNames, esTransbordo){
+  const rutas=[];
+  const alloc = tr.modi.alloc;
+  for(let i=0;i<alloc.length;i++) for(let j=0;j<alloc[0].length;j++){
+    if(alloc[i][j]>1e-6 && tr.balanceo.cost[i][j] < M){
+      const rn=rowNames[i], cn=colNames[j];
+      if(rn==='Ficticio' || cn==='Ficticio') continue;
+      if(esTransbordo && rn===cn) continue; // auto-paso de un nodo de transbordo: buffer no utilizado, no es una ruta real
+      rutas.push(rn+' → '+cn+': '+alloc[i][j].toFixed(2)+' unidades');
+    }
+  }
+  let txt = 'El plan óptimo de distribución consiste en: '+rutas.join('; ')+'. ';
+  txt += 'El costo total mínimo obtenido es de '+tr.modi.costoTotal.toFixed(2)+' unidades monetarias.';
+  return txt;
+}
+
+function renderResultados(resultado){
+  const cont=document.getElementById('resultadosContainer');
+  cont.innerHTML='';
+  const principal = resultado.comparar ? resultado.vogel : resultado.principal;
+  const trBase = resultado.transbordo ? principal.resultado : principal;
+
+  let rowNames, colNames, midNames=null;
+  if(resultado.transbordo){
+    rowNames = state.nombresOrigenes.concat(state.nombresTransbordos);
+    colNames = state.nombresTransbordos.concat(state.nombresDestinos);
+    if(trBase.balanceo.dummy){
+      if(trBase.balanceo.dummy.type==='origen') rowNames.push('Ficticio'); else colNames.push('Ficticio');
+    }
+    midNames = state.nombresTransbordos;
+  } else {
+    const rc = rowColNames(trBase); rowNames=rc.rowNames; colNames=rc.colNames;
+  }
+
+  let html='';
+  if(trBase.usaRutaInexistente){
+    html += '<div class="warn-box"><i class="bi bi-x-octagon"></i> <b>Advertencia de factibilidad:</b> la solución obtenida requiere usar al menos una ruta marcada como inexistente. Esto indica que, con la red de arcos ingresada, <b>no existe una solución factible</b> (puede haber un nodo desconectado del resto de la red). Revisa los datos del paso 2.</div>';
+  }
+  if(trBase.modi.degenerado){
+    html += '<div class="info-box"><i class="bi bi-info-circle"></i> Se detectó <b>degeneración</b> (número de celdas básicas menor que m+n−1); el sistema agregó una asignación infinitesimal (ε) para continuar aplicando MODI correctamente.</div>';
+  }
+  if(trBase.modi.multiplesOptimas){
+    html += '<div class="info-box"><i class="bi bi-signpost-split"></i> Se detectaron <b>múltiples soluciones óptimas alternativas</b> (existe al menos una ruta no básica con costo reducido = 0). Otras asignaciones distintas pueden alcanzar el mismo costo total mínimo.</div>';
+  }
+  if(!trBase.usaRutaInexistente){
+    html += '<div class="ok-box"><i class="bi bi-trophy"></i> <b>Solución óptima encontrada.</b> '+interpretacionTexto(trBase, rowNames, colNames, resultado.transbordo)+'</div>';
+  }
+
+  html += '<div class="row"><div class="col-lg-6"><h6 class="fw-bold mt-2">Tabla de asignación final</h6><div class="table-responsive">'+allocTableHTML(trBase.modi.alloc, trBase.balanceo.cost, rowNames, colNames, true)+'</div></div>';
+  html += '<div class="col-lg-6"><h6 class="fw-bold mt-2">Diagrama de red de flujos óptimos</h6><svg id="svgNetwork"></svg></div></div>';
+
+  if(resultado.comparar){
+    html += '<h6 class="fw-bold mt-4">Comparación entre métodos</h6><table class="table table-sm table-bordered"><thead><tr><th>Método</th><th>Costo solución inicial</th><th>Costo tras optimización MODI</th><th>¿Requirió iteraciones?</th></tr></thead><tbody>';
+    ['noroeste','costo_minimo','vogel'].forEach(key=>{
+      const r = resultado.transbordo ? resultado[key].resultado : resultado[key];
+      const nombres={noroeste:'Esquina Noroeste', costo_minimo:'Costo Mínimo', vogel:'Vogel (VAM)'};
+      html += '<tr><td>'+nombres[key]+'</td><td>'+r.costoInicial.toFixed(2)+'</td><td>'+r.modi.costoTotal.toFixed(2)+'</td><td>'+(r.modi.iterLog.length>1?'Sí ('+(r.modi.iterLog.length-1)+')':'No, ya era óptima')+'</td></tr>';
+    });
+    html += '</tbody></table>';
+  }
+
+  cont.innerHTML = html;
+
+  if(resultado.transbordo){
+    drawNetwork('svgNetwork', rowNames, colNames, { flujoOT: principal.flujoOT, flujoTD: principal.flujoTD }, midNames);
+  } else {
+    drawNetwork('svgNetwork', rowNames, colNames, trBase.modi.alloc, null);
+  }
+  markDone('tab-solucion');
+}
+
+/* ---------- Exportación ---------- */
+document.getElementById('btnExportarPDF').addEventListener('click', ()=>{ window.print(); });
+document.getElementById('btnExportarJSON').addEventListener('click', ()=>{
+  const data = { entrada: state, resultado: state.resultado };
+  const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a=document.createElement('a'); a.href=url; a.download='transolver_resultado.json'; a.click();
+  URL.revokeObjectURL(url);
+});
+
+/* ---------- Caso de ejemplo (Transportes Andina S.A.) ---------- */
+document.getElementById('btnCargarEjemplo').addEventListener('click', ()=>{
+  document.getElementById('selTipo').value='transporte';
+  document.getElementById('colTransbordos').style.display='none';
+  document.getElementById('numOrigenes').value=3;
+  document.getElementById('numDestinos').value=3;
+  document.getElementById('selMetodo').value='comparar';
+  state.tipo='transporte'; state.numOrigenes=3; state.numDestinos=3; state.metodo='comparar';
+  buildDataInputs();
+  const nombresO=['Planta Lima','Planta Arequipa','Planta Trujillo'];
+  const nombresD=['Centro Norte','Centro Centro','Centro Sur'];
+  const costos=[[4,6,9],[5,4,3],[7,3,5]];
+  const oferta=[100,150,125], demanda=[80,140,155];
+  for(let i=0;i<3;i++){ document.getElementById('origNombre_'+i).value=nombresO[i]; document.getElementById('oferta_'+i).value=oferta[i]; }
+  for(let j=0;j<3;j++){ document.getElementById('destNombre_'+j).value=nombresD[j]; document.getElementById('demanda_'+j).value=demanda[j]; }
+  for(let i=0;i<3;i++) for(let j=0;j<3;j++) document.getElementById('costo_'+i+'_'+j).value=costos[i][j];
+  goToTab('tab-datos');
+});
+
+/* ---------- Reiniciar ---------- */
+document.getElementById('btnReset').addEventListener('click', ()=>{
+  state = { tipo:'transporte', numOrigenes:3, numDestinos:3, numTransbordos:1, nombresOrigenes:[], nombresDestinos:[], nombresTransbordos:[], oferta:[], demanda:[], costos:[], costoOT:[], costoTD:[], metodo:'vogel', resultado:null };
+  document.getElementById('selTipo').value='transporte';
+  document.getElementById('colTransbordos').style.display='none';
+  document.getElementById('numOrigenes').value=3;
+  document.getElementById('numDestinos').value=3;
+  document.getElementById('numTransbordos').value=1;
+  document.getElementById('selMetodo').value='vogel';
+  document.getElementById('dataTablesContainer').innerHTML='';
+  document.getElementById('validationMessages').innerHTML='';
+  document.getElementById('solucionContainer').innerHTML='<p class="text-muted">Ejecuta el algoritmo desde el paso 3 para ver el procedimiento.</p>';
+  document.getElementById('resultadosContainer').innerHTML='<p class="text-muted">Aún no hay resultados.</p>';
+  document.querySelectorAll('.step-pill').forEach(el=>el.classList.remove('done'));
+  goToTab('tab-config');
+});
+</script>
+</body>
+</html>
